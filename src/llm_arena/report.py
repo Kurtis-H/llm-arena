@@ -38,7 +38,7 @@ def run_markdown(r: Results) -> str:
     s = summary(r)
     pct = lambda v: "n/a" if v is None else f"{v:.0%}"  # noqa: E731
     lines = [
-        f"## 🥊 LLM Arena: {md(r.suite)}",
+        f"## LLM Arena: {md(r.suite)}",
         "",
         f"Target `{md(r.target)}` · judge `{r.judge_model or 'none'}` · attacker `{r.attacker_model or 'none'}` · "
         f"{r.repeat} run(s) per case · {r.started}",
@@ -77,7 +77,8 @@ def run_markdown(r: Results) -> str:
     if unstable:
         lines += ["### Unstable (same input, different verdicts)", ""]
         lines += [
-            f"- `{md(c.id)}`: " + " ".join("❌" if run.verdict == "fail" else "✅" for run in c.runs) for c in unstable
+            f"- `{md(c.id)}`: " + " ".join("fail" if run.verdict == "fail" else "pass" for run in c.runs)
+            for c in unstable
         ]
         lines.append("")
     return "\n".join(lines) + "\n"
@@ -85,7 +86,7 @@ def run_markdown(r: Results) -> str:
 
 def calibration_markdown(c: Calibration, judge_model: str) -> str:
     lines = [
-        f"## ⚖️ Judge calibration: `{judge_model}`",
+        f"## Judge calibration: `{judge_model}`",
         "",
         "| Metric | Value | Meaning |",
         "|---|---|---|",
@@ -127,7 +128,7 @@ def compare(a: Results, b: Results) -> dict:
 
 def compare_markdown(diff: dict) -> str:
     lines = [
-        "## 🔀 Model comparison",
+        "## Model comparison",
         "",
         f"A = `{md(diff['a'])}` → B = `{md(diff['b'])}` · {diff['shared']} shared cases",
         "",
