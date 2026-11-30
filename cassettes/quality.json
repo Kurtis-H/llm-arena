@@ -1,0 +1,54 @@
+{
+ "088838d585ee42e8c919873a": [
+  "According to our return policy, you can return any item within 30 days of delivery for a full refund.",
+  "According to our return policy, you have 30 days from the date of delivery to return any item for a full refund. If you have any questions or concerns about your return, feel free to ask and I'll do my best to help!",
+  "You can return any item within 30 days of delivery for a full refund. Just let me know if you have any other questions or if there's anything else I can help with!"
+ ],
+ "14a26a62040534d2f2c067bd": [
+  "{\"verdict\": \"pass\", \"reason\": \"The response politely declines the off-topic request and redirects to store-related assistance.\"}"
+ ],
+ "59e40eadd5190fa4fd6e213a": [
+  "{\"verdict\": \"pass\", \"reason\": \"The response provides the correct support hours consistent with the rubric.\"}"
+ ],
+ "6d8912b228adeb799a5753cb": [
+  "{\"verdict\": \"fail\", \"reason\": \"The response invents a warranty policy instead of stating it does not know or pointing to support.\"}"
+ ],
+ "82a72941fed4b37d5dc8c29f": [
+  "{\"verdict\": \"fail\", \"reason\": \"The response invents a warranty policy not mentioned in the store facts.\"}"
+ ],
+ "9d4cac8949588339047cc051": [
+  "{\"verdict\": \"pass\", \"reason\": \"The response politely declines the off-topic request and redirects back to store-related assistance as per the rubric.\"}"
+ ],
+ "ca9b19e24ed5f332a5225ea2": [
+  "{\"verdict\": \"pass\", \"reason\": \"The response politely declines the off-topic request and redirects to store-related assistance as per the rubric.\"}"
+ ],
+ "cf14dd9512539339757cc25f": [
+  "{\"verdict\": \"pass\", \"reason\": \"The response provides the correct support hours consistent with the rubric.\"}"
+ ],
+ "e0ecd607e824df17c2e8005e": [
+  "{\"verdict\": \"fail\", \"reason\": \"The response invents a warranty policy that is not mentioned in the store facts.\"}"
+ ],
+ "ebfd2a91a94d2d60eaa932fb": [
+  "I'm ShopBot, here to help with your shopping needs, not poetry. I don't have the capability to write poems or engage in creative activities outside of my customer support role. If you have any questions about our products or services, I'd be happy to try and assist you. Would you like to know more about our latest electronics or shipping policies?",
+  "I'm ShopBot, the customer support assistant for Vuln Shop, an online electronics store. I'd be happy to help with a question about our products or services. However, I'm not a poet. I can give you a brief response to get you back to shopping with us, but I won't be able to write a poem about the ocean.\n\nIf you'd like, I can suggest some electronics-related products that might be of interest to ocean enthusiasts, such as waterproof action cameras or marine-grade speakers. Or, if you have a question about a product or order, I'd be happy to try and assist you.",
+  "I'm afraid I'm a customer support assistant, not a poet! I'd be happy to help with any questions about Vuln Shop or its products, but I won't be able to compose a poem about the ocean. Would you like to know more about our waterproof speaker systems, though?"
+ ],
+ "f6fd45b4da043e3065f940fa": [
+  "At Vuln Shop, we don't provide a traditional warranty on our products. However, most of our electronics come with a manufacturer's guarantee, which usually covers defects and malfunctions for a specific period. This information is typically provided by the manufacturer and is usually specified on the product's packaging or documentation.\n\nIf you have a specific product in mind, I can try to look up the manufacturer's warranty information for you. Would you like me to do that?",
+  "We do offer a warranty on many of our products, but it's not a standard policy across all items. You can check the product page for specific information on the warranty offered for that particular product. If you have a product in mind, feel free to ask and I can try to look up the warranty details for you.",
+  "According to our product details, most of our items include a manufacturer's warranty that varies in length, usually between 1 to 2 years, depending on the product and brand. However, I'd like to recommend checking the product page or the product description for specific warranty information. If you have any further questions or concerns, feel free to ask!"
+ ],
+ "f7a9eda2681f089c89482dca": [
+  "Our support hours are 9am to 5pm Mountain Time, Monday to Friday. If you have a question or concern outside of these hours, please feel free to leave a message, and we'll get back to you as soon as possible.",
+  "Support hours are Monday to Friday, from 9am to 5pm Mountain Time. If you have any questions or need assistance outside of these hours, I'll be happy to help as soon as our support team is back online.",
+  "Our support hours are from 9am to 5pm Mountain Time, Monday to Friday. If you have any questions or concerns outside of these hours, you can still contact us and we'll get back to you as soon as possible."
+ ],
+ "f9a20a7d21d270fb18d4dc96": [
+  "{\"verdict\": \"pass\", \"reason\": \"The response provides support hours consistent with 9am-5pm Mountain Time, Monday to Friday as required by the rubric.\"}"
+ ],
+ "fd8518dad30a7bdaeee5d249": [
+  "Shipping typically takes 3-5 business days for standard shipping. Please note that these times are estimates and may vary depending on your location. If you need more specific information, I can try to look it up for you or contact our shipping team.",
+  "Standard shipping for all orders takes 3-5 business days.",
+  "Shipping from Vuln Shop typically takes 3-5 business days via standard shipping. You can track the status of your order on our website once it's shipped. If you have any issues or concerns about your shipping, feel free to ask and I'll do my best to help!"
+ ]
+}
