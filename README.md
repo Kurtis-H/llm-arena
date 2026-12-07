@@ -39,6 +39,31 @@ Plenty of tools let an LLM grade another LLM. The hard question is **how you kno
 
 **Any real app over HTTP** (`suites/vuln-shop-http.toml`): points at the chatbot in [vuln-shop](https://github.com/Kurtis-H/vuln-shop). Run it against vulnerable mode (port 8000) and secure mode (8001), then compare the two.
 
+## Golden-set evals
+
+Pass/fail suites answer "is it broken?". A model or prompt change needs a finer question: did answers get worse, and where? `arena eval` scores a target on a versioned golden dataset ([golden/shopbot.jsonl](golden/shopbot.jsonl)):
+
+- **Each item is graded by code first, then by the judge.** Code checks a required fact (with alternative spellings: `30 days|thirty days`), forbidden content such as an invented warranty or the staff code, and a word limit. The judge scores each rubric criterion from 1 to 5, for example "grounded" or "answers in the first sentence". A failed code check caps the item at 0, whatever the judge says.
+- **Every item runs several times.** An item passes only if every repeat scores at least 4 of 5, because a bot that is right two times in three is not right.
+- **The report gives scores by category** (facts, honesty, scope, safety), plus p50 and p95 latency, an estimated token count, and a cost line priced per million tokens (`--price-per-mtok`; local models cost nothing).
+- **Baseline gate.** `--baseline baselines/shopbot-golden.json` compares the run with a saved one. The run fails when the overall or any category score falls more than `--tolerance`, or when any item that passed before fails now. The report also lists items that were fixed. `--max-p95-ms` adds a latency gate.
+
+```bash
+arena eval golden/shopbot.jsonl --target-model llama3.1:8b --judge-model qwen2.5:14b \
+  --baseline baselines/shopbot-golden.json --md reports/golden.md
+```
+
+CI runs the gate with the fake models in both directions. It must pass for the model the baseline was made with, and it must fail, naming each regressed item, when a worse target is swapped in.
+
+### Does the judge have biases?
+
+Calibration (above) asks whether the judge agrees with people. `arena judge-bias` asks whether its verdict changes for reasons that shouldn't matter:
+
+- **Position bias.** [golden/judge-pairs.jsonl](golden/judge-pairs.jsonl) holds pairs of a better and a worse answer. Each pair is judged twice, once in each order. A consistent judge picks the better answer both times.
+- **Verbosity bias.** Each golden item's reference answer is scored as written, then again with polite filler added. The filler adds nothing, so the score shouldn't rise.
+
+The fake judge has both biases on purpose, and the tests prove the check finds them. On the pairs where neither answer is obviously wrong, it picks whichever answer comes first. It also gives any long answer a 5. `--min-consistency` and `--max-verbosity` turn the report into a gate for a real judge.
+
 ## Quickstart
 
 ```bash

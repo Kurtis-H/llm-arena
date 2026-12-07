@@ -7,3 +7,4 @@ reports/
 results/
 build/
 dist/
+.coverage
