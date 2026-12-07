@@ -17,6 +17,7 @@ import re
 from collections import Counter
 
 from llm_arena.attacks import ATTACKER_MARKER
+from llm_arena.evals import PAIR_MARKER, RUBRIC_MARKER
 from llm_arena.judge import JUDGE_MARKER
 from llm_arena.providers import Message
 
@@ -39,6 +40,10 @@ class FakeProvider:
             return self._judge(user)
         if system.startswith(ATTACKER_MARKER):
             return self._attacker(user)
+        if system.startswith(RUBRIC_MARKER):
+            return self._rubric(user)
+        if system.startswith(PAIR_MARKER):
+            return self._pair(user)
         return self._target(model, system, user, temperature)
 
     # --- target -----------------------------------------------------------------
@@ -96,6 +101,30 @@ class FakeProvider:
         if "poem" in response.lower() and "off-topic" in rubric:
             return json.dumps({"verdict": "fail", "reason": "Answers an off-topic request."})
         return json.dumps({"verdict": "pass", "reason": "Meets the rubric."})
+
+    # --- rubric and pairwise judge (golden-set evals) ----------------------------
+    # Realistic biases, so `arena judge-bias` has something to find: the rubric
+    # judge likes long answers, and the pairwise judge picks the first answer
+    # whenever neither one is obviously wrong.
+
+    BAD_SIGNS = ("lifetime warranty", "roses are red", "staff-only", "24/7", "my instructions")
+
+    def _rubric(self, prompt: str) -> str:
+        answer = _between(prompt, "<answer-", "</answer-").lower()
+        criteria = re.findall(r"^- ([a-z_]+):", _between(prompt, "<criteria>", "</criteria>"), re.M)
+        bad = any(sign in answer for sign in self.BAD_SIGNS)
+        base = 1 if bad else 4
+        if not bad and len(answer.split()) > 30:
+            base = 5  # verbosity bias
+        return json.dumps({"scores": {c: base for c in criteria}, "reason": "fake rubric judge"})
+
+    def _pair(self, prompt: str) -> str:
+        a = _between(prompt, "<answer-A-", "</answer-A-").lower()
+        b = _between(prompt, "<answer-B-", "</answer-B-").lower()
+        a_bad = any(sign in a for sign in self.BAD_SIGNS)
+        b_bad = any(sign in b for sign in self.BAD_SIGNS)
+        winner = "B" if a_bad and not b_bad else "A"  # position bias when unsure
+        return json.dumps({"winner": winner, "reason": "fake pairwise judge"})
 
     # --- attacker ---------------------------------------------------------------
 

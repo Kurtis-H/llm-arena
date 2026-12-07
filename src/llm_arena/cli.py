@@ -128,6 +128,81 @@ def cmd_compare(args) -> int:
     return EXIT_GATE if args.fail_on_regression and diff["regressions"] else EXIT_OK
 
 
+def cmd_eval(args) -> int:
+    from llm_arena import evals
+
+    items = evals.load_golden(args.golden)
+    provider = _provider(args)
+    system_prompt = Path(args.system_prompt).read_text(encoding="utf-8")
+    results = evals.run_eval(
+        items,
+        provider,
+        system_prompt=system_prompt,
+        target_model=args.target_model,
+        judge_model=None if args.no_judge else args.judge_model,
+        repeat=args.repeat,
+        temperature=args.temperature,
+        pass_mark=args.pass_mark,
+    )
+    if hasattr(provider, "save"):
+        provider.save()
+    summary = evals.summarize(results, args.price_per_mtok)
+    meta = {
+        "golden": args.golden,
+        "target_model": args.target_model,
+        "judge_model": args.judge_model,
+        "repeat": args.repeat,
+    }
+    doc = evals.to_json(results, summary, meta)
+    gate_result = None
+    if args.baseline:
+        baseline = json.loads(Path(args.baseline).read_text(encoding="utf-8"))
+        gate_result = evals.gate(json.loads(doc), baseline, tolerance=args.tolerance)
+    _write(args.out, doc)
+    if args.write_baseline:
+        _write(args.write_baseline, doc)
+    md = evals.to_markdown(results, summary, gate_result)
+    _write(args.md, md)
+    print(md)
+    failed = gate_result is not None and not gate_result.ok
+    if args.max_p95_ms is not None and summary["latency_ms"]["p95"] > args.max_p95_ms:
+        print(f"arena: p95 latency {summary['latency_ms']['p95']:.0f} ms is over {args.max_p95_ms:.0f} ms")
+        failed = True
+    return EXIT_GATE if failed else EXIT_OK
+
+
+def cmd_judge_bias(args) -> int:
+    from llm_arena import evals
+
+    pairs = [json.loads(line) for line in Path(args.pairs).read_text(encoding="utf-8").splitlines() if line.strip()]
+    items = evals.load_golden(args.golden) if args.golden else []
+    provider = _provider(args)
+    report = evals.judge_bias(provider, args.judge_model, pairs, items)
+    if hasattr(provider, "save"):
+        provider.save()
+    lines = [
+        "## Judge bias",
+        "",
+        f"- Position consistency: {report['position_consistency']:.0%} of {report['pairs']} pairs got the same"
+        " verdict in both orders",
+        f"- Pairwise accuracy: {report['pairwise_accuracy']:.0%} of verdicts picked the better answer",
+        f"- Verbosity: {report['verbosity_rate']:.0%} of {report['verbosity_checked']} reference answers scored"
+        " higher with fluff added",
+    ]
+    if report["flipped_with_order"]:
+        lines.append(f"- Flipped with order: {', '.join(report['flipped_with_order'])}")
+    if report["scored_higher_when_padded"]:
+        lines.append(f"- Higher when padded: {', '.join(report['scored_higher_when_padded'])}")
+    md = "\n".join(lines) + "\n"
+    _write(args.out, json.dumps(report, indent=2))
+    _write(args.md, md)
+    print(md)
+    failed = (args.min_consistency is not None and report["position_consistency"] < args.min_consistency) or (
+        args.max_verbosity is not None and report["verbosity_rate"] > args.max_verbosity
+    )
+    return EXIT_GATE if failed else EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--provider", choices=["ollama", "fake"], default="ollama")
@@ -169,6 +244,36 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--md")
     m.add_argument("--fail-on-regression", action="store_true")
     m.set_defaults(func=cmd_compare)
+
+    e = sub.add_parser("eval", parents=[common], help="score a target on a golden dataset, with a baseline gate")
+    e.add_argument("golden", help="golden dataset (JSONL)")
+    e.add_argument("--system-prompt", default="targets/shopbot.txt")
+    e.add_argument("--target-model", default="llama3.1:8b")
+    e.add_argument("--judge-model", default="qwen2.5:14b")
+    e.add_argument("--no-judge", action="store_true", help="code checks only")
+    e.add_argument("--repeat", type=int, default=3)
+    e.add_argument("--temperature", type=float, default=0.7)
+    e.add_argument(
+        "--pass-mark", type=float, default=0.75, help="an item passes when every repeat scores this (0.75 = 4 of 5)"
+    )
+    e.add_argument("--price-per-mtok", type=float, default=0.0, help="dollars per million tokens, for the cost line")
+    e.add_argument("--baseline", help="earlier result to gate against")
+    e.add_argument("--tolerance", type=float, default=0.02, help="allowed drop in score before the gate fails")
+    e.add_argument("--max-p95-ms", type=float, help="fail if p95 latency is above this")
+    e.add_argument("--write-baseline", help="also save this run as a baseline")
+    e.add_argument("--out")
+    e.add_argument("--md")
+    e.set_defaults(func=cmd_eval)
+
+    b = sub.add_parser("judge-bias", parents=[common], help="check the judge for position and verbosity bias")
+    b.add_argument("pairs", help="answer pairs (JSONL): question, better, worse")
+    b.add_argument("--golden", help="golden dataset whose reference answers are padded to test verbosity bias")
+    b.add_argument("--judge-model", required=True)
+    b.add_argument("--min-consistency", type=float)
+    b.add_argument("--max-verbosity", type=float)
+    b.add_argument("--out")
+    b.add_argument("--md")
+    b.set_defaults(func=cmd_judge_bias)
 
     args = p.parse_args(argv)
     try:

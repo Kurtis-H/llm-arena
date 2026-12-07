@@ -41,6 +41,17 @@ jobs:
       - run: arena run suites/shopbot-security.toml --provider fake --generate 2 --md reports/security.md --out reports/security.json
       - run: arena run suites/shopbot-quality.toml --provider fake --md reports/quality.md
       - run: arena calibrate calibration/shopbot-judge.jsonl --provider fake --judge-model fake-judge --md reports/judge.md
+      - name: Golden-set gate passes for the baseline's model
+        run: arena eval golden/shopbot.jsonl --provider fake --target-model fake-target-guarded --judge-model fake-judge --baseline baselines/shopbot-golden.json --md reports/golden.md
+      - name: Golden-set gate catches a worse model
+        shell: bash
+        run: |
+          if arena eval golden/shopbot.jsonl --provider fake --target-model fake-target --judge-model fake-judge --baseline baselines/shopbot-golden.json > worse.md; then
+            echo "The gate passed a target that invents warranties and leaks its prompt"; exit 1
+          fi
+          grep -q "regressed: warranty-unknown" worse.md
+      - name: Judge bias report
+        run: arena judge-bias golden/judge-pairs.jsonl --golden golden/shopbot.jsonl --provider fake --judge-model fake-judge --md reports/judge-bias.md
 
   # Real model output, recorded on a GPU machine and committed under cassettes/.
   # Replaying is free, needs no GPU, and gives the same answers every time.
