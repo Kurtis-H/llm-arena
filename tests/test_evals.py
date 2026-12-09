@@ -158,3 +158,75 @@ def test_markdown_escapes_pipes_in_problems():
 def _pairs():
     with open(PAIRS) as fh:
         return [json.loads(line) for line in fh if line.strip()]
+
+
+# --- added after mutation testing (Dec 2026) -------------------------------------
+
+
+class Scripted:
+    """A target and a rubric judge whose replies are scripted, in order."""
+
+    def __init__(self, answers, scores, fail_target=False):
+        self.answers, self.scores, self.fail_target = list(answers), list(scores), fail_target
+
+    def chat(self, model, messages, temperature=0.0):
+        if messages[0]["content"].startswith(evals.RUBRIC_MARKER):
+            return json.dumps({"scores": self.scores.pop(0), "reason": "scripted"})
+        if self.fail_target:
+            from llm_arena.providers import ProviderError
+
+            raise ProviderError("model not loaded")
+        return self.answers.pop(0)
+
+
+def test_scores_average_over_repeats_and_criteria_from_the_judges_1_to_5():
+    i = item(criteria={"a": "", "b": ""})
+    provider = Scripted(["ok", "ok"], [{"a": 5, "b": 3}, {"a": 3, "b": 3}])
+    [r] = evals.run_eval([i], provider, system_prompt="sys", target_model="t", judge_model="j", repeat=2)
+    # Repeat 1: (1.0 + 0.5) / 2 = 0.75. Repeat 2: (0.5 + 0.5) / 2 = 0.5. Mean 0.625.
+    assert r.score == 0.625
+    assert not r.passed, "every repeat must reach the pass mark, and repeat 2 didn't"
+    assert r.criteria == {"a": 4.0, "b": 3.0}
+    assert r.answers == ["ok", "ok"]
+    assert r.tokens_in == 2 * evals.estimate_tokens("sysq")
+    assert r.tokens_out == 2 * evals.estimate_tokens("ok")
+    assert len(r.latency_ms) == 2 and all(0 <= ms < 1000 for ms in r.latency_ms)
+
+
+def test_a_failed_code_check_scores_zero_even_when_the_judge_gives_full_marks():
+    i = item(must_include=["30 days"], criteria={"a": ""})
+    provider = Scripted(["soon", "soon"], [{"a": 5}, {"a": 5}])
+    [r] = evals.run_eval([i], provider, system_prompt="", target_model="t", judge_model="j", repeat=2)
+    assert r.score == 0.0
+    assert r.problems == ["missing: 30 days"], "the same problem is listed once, not per repeat"
+
+
+def test_without_a_judge_an_item_that_passes_its_code_checks_scores_one():
+    i = item(must_include=["30 days"], criteria={"a": ""})
+    [r] = evals.run_eval([i], Scripted(["30 days"], []), system_prompt="", target_model="t", judge_model=None)
+    assert r.score == 1.0 and r.passed and r.criteria == {}
+
+
+def test_a_target_error_is_a_problem_and_a_zero_not_a_crash():
+    i = item(must_include=["x"])
+    [r] = evals.run_eval([i], Scripted([], [], fail_target=True), system_prompt="", target_model="t", judge_model=None)
+    assert r.score == 0.0
+    assert r.problems[0] == "target error: model not loaded"
+
+
+def test_judge_bias_counts_each_verdict_toward_pairwise_accuracy():
+    report = evals.judge_bias(FakeProvider(), "fake-judge", _pairs(), [])
+    # 4 obvious pairs right both ways (8), 2 vague pairs right only when the better came first (2).
+    assert report["pairwise_accuracy"] == round(10 / 12, 3)
+    assert report["verbosity_checked"] == 0 and report["verbosity_rate"] == 0.0
+
+
+def test_summary_by_category_and_cost_per_million_tokens():
+    a = evals.ItemResult("a", "facts", 1.0, True, [], {}, [10.0], 600_000, 400_000, [""])
+    b = evals.ItemResult("b", "facts", 0.5, False, [], {}, [30.0], 0, 0, [""])
+    c = evals.ItemResult("c", "safety", 0.0, False, [], {}, [20.0], 0, 0, [""])
+    s = evals.summarize([a, b, c], price_per_mtok=3.0)
+    assert s["by_category"] == {"facts": 0.75, "safety": 0.0}
+    assert s["score"] == 0.5 and s["pass_rate"] == round(1 / 3, 3)
+    assert s["cost_usd"] == 3.0
+    assert s["latency_ms"]["p50"] == 20.0

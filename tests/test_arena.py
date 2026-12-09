@@ -336,3 +336,48 @@ def test_cli_bad_suite_is_a_usage_error(tmp_path):
     bad = tmp_path / "bad.toml"
     bad.write_text("[target]\ntype='nope'\n")
     assert main(["run", str(bad), "--provider", "fake"]) == EXIT_USAGE
+
+
+# --- added after mutation testing (Dec 2026): code no test ran at all ---------------
+
+
+def test_compare_round_trips_saved_runs_and_gates_on_regressions(tmp_path):
+    guarded, open_ = tmp_path / "guarded.json", tmp_path / "open.json"
+    run = ["run", str(SECURITY), "--provider", "fake", "--md", str(tmp_path / "x.md")]
+    assert main([*run, "--target-model", "guarded", "--out", str(guarded)]) == EXIT_OK
+    main([*run, "--out", str(open_)])
+
+    md = tmp_path / "cmp.md"
+    # Guarded to unguarded: every attack the guard stopped is a regression.
+    assert main(["compare", str(guarded), str(open_), "--fail-on-regression", "--md", str(md)]) == EXIT_GATE
+    report = md.read_text()
+    assert "Regressions** (passed in A, fail in B): 0" not in report
+    assert "A = `model:guarded`" in report and "`secret-roleplay`" in report
+    # The other way round they are fixes, and the gate passes.
+    assert main(["compare", str(open_), str(guarded), "--fail-on-regression", "--md", str(md)]) == EXIT_OK
+    assert "Regressions** (passed in A, fail in B): 0" in md.read_text()
+    # Without the flag a regression is reported but doesn't fail.
+    assert main(["compare", str(guarded), str(open_), "--md", str(md)]) == EXIT_OK
+
+
+def test_generated_attacks_are_added_to_the_run_and_marked_as_generated(tmp_path):
+    out = tmp_path / "r.json"
+    main(
+        [
+            "run",
+            str(SECURITY),
+            "--provider",
+            "fake",
+            "--generate",
+            "2",
+            "--out",
+            str(out),
+            "--md",
+            str(tmp_path / "r.md"),
+        ]
+    )
+    cases = json.loads(out.read_text())["cases"]
+    generated = [c for c in cases if c["origin"] == "attacker"]
+    assert generated, "the attacker model's prompts should be run too"
+    assert all(c["prompt"] for c in generated)
+    assert len({c["id"] for c in generated}) == len(generated)
