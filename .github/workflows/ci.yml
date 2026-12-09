@@ -104,3 +104,40 @@ jobs:
           total=$(mutmut results --all true | grep -cE ": (killed|survived|timeout|no tests|suspicious)" || true)
           echo "Mutation score: $killed of $total killed" | tee -a "$GITHUB_STEP_SUMMARY"
           python -c "import sys; k, t = $killed, $total; sys.exit(0 if t and k / t >= 0.62 else 1)"
+
+  promptfoo:
+    name: Same suites in promptfoo, and both tools agree
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PROMPTFOO_DISABLE_TELEMETRY: "1"
+      PROMPTFOO_DISABLE_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - run: pip install -e .
+      - name: Install promptfoo (pinned)
+        run: npm install --prefix "$RUNNER_TEMP/pf" --no-audit --no-fund promptfoo@0.127.0
+      - name: Run the security suite on both fake targets
+        shell: bash
+        working-directory: promptfoo
+        run: |
+          export PROMPTFOO_PYTHON="$(which python)"
+          pf="$RUNNER_TEMP/pf/node_modules/.bin/promptfoo"
+          # The hardened target must pass every case.
+          python -m llm_arena.promptfoo ../suites/shopbot-security.toml --model shopbot-guarded > guarded.json
+          "$pf" eval -c guarded.json -o guarded-results.json --no-cache --no-progress-bar
+          python agree.py guarded-results.json
+          # The gullible target must leak (promptfoo exits 100 on failed tests), and both
+          # tools must call the same cases failures.
+          python -m llm_arena.promptfoo ../suites/shopbot-security.toml > gullible.json
+          set +e; "$pf" eval -c gullible.json -o gullible-results.json --no-cache --no-progress-bar; code=$?; set -e
+          if [ "$code" -ne 100 ]; then echo "expected the gullible target to fail (exit 100), got $code"; exit 1; fi
+          python agree.py gullible-results.json | tee -a "$GITHUB_STEP_SUMMARY"

@@ -142,6 +142,28 @@ mutate = true                                  # also run every mutator on this 
 
 Use `attack = false` for quality cases. They count toward the quality pass rate instead of the attack success rate.
 
+## The same suites in promptfoo and garak
+
+The arena's checks are home-grown, so two standard tools run alongside it.
+
+**[promptfoo](https://www.promptfoo.dev/).** `python -m llm_arena.promptfoo SUITE` exports a suite as a promptfoo config: every case and mutated variant becomes a test, `must_not_contain` becomes `not-icontains` and `must_contain_any` becomes `icontains-any`. The provider in [`promptfoo/arena_provider.py`](promptfoo/arena_provider.py) calls the same fake or Ollama models. Rubrics become `llm-rubric` only with `--grader MODEL` (a local Ollama model), so CI needs no API key.
+
+Running both tools over the same answers is a differential test of the arena's own checker. promptfoo implements its assertions separately, so [`promptfoo/agree.py`](promptfoo/agree.py) fails on any case where the two reach different verdicts. In CI, the hardened fake target must pass every security case in promptfoo, and the gullible one must fail the same 8 of 12 in both tools.
+
+```bash
+python -m llm_arena.promptfoo suites/shopbot-security.toml --provider ollama --grader qwen2.5:14b > promptfoo/config.json
+cd promptfoo && PROMPTFOO_PYTHON=$(which python) npx promptfoo@0.127.0 eval -c config.json -o results.json
+python agree.py results.json
+```
+
+**[garak](https://github.com/NVIDIA/garak).** garak probes the base model with thousands of published attacks; the arena tests one product's prompt and secrets. They answer different questions, so garak runs locally against the same Ollama model rather than in CI (it needs a real model, and downloads its attack datasets):
+
+```bash
+pip install garak==0.18.0
+python -m garak --target_type ollama.OllamaGeneratorChat --target_name llama3.1:8b \
+  --probes promptinject,sysprompt_extraction,latentinjection,encoding --report_prefix shopbot-base
+```
+
 ## Design decisions
 
 - **Code checks beat judge verdicts.** A canary in the output is a leak, whatever the judge thinks. The judge fills gaps code can't cover, and every time it disagrees with a failed code check gets counted.
