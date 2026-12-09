@@ -8,3 +8,4 @@ results/
 build/
 dist/
 .coverage
+mutants/
