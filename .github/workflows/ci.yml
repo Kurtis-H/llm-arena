@@ -24,7 +24,15 @@ jobs:
       - name: Type check (mypy)
         run: mypy --ignore-missing-imports src
       - name: Tests with coverage (fails under 80%)
-        run: pytest -q --cov=llm_arena --cov-report=term-missing --cov-fail-under=80
+        run: pytest -q --cov=llm_arena --cov-report=term-missing --cov-fail-under=80 --junitxml=reports/junit.xml
+      - name: Hunt flaky tests across recent runs (flaky-hunter)
+        # Keeps the last 30 runs' reports in the Actions cache and flags tests that
+        # flip between pass and fail; the count is left as a notice on this check run.
+        if: always()
+        uses: Kurtis-H/flaky-hunter@707c989f8413d7981307a1c575ddbba0a4ef9e6a # main, 1.1.0
+        with:
+          junit: reports/junit.xml
+          cache-key-prefix: flaky-llm-arena
       - name: Dependency vulnerability audit
         run: pip-audit --skip-editable
 
