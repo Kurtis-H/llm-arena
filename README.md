@@ -119,6 +119,23 @@ The security gate is set to the recorded 54% rather than a target the model can'
 
 **A second model isn't automatically better.** The same attacks on `qwen2.5:7b` got through 86% of the time, with 6 errors. Compared case by case with llama3.1:8b, it fixed 1 failure, regressed on 2, and failed the same 4. That comparison is the reason `arena compare` exists: swapping models needs the same tests run again.
 
+## A leaderboard of local models
+
+One command runs both suites against several models, with the same judge, and ranks them by how many attacks worked:
+
+```bash
+python -m llm_arena.leaderboard --models llama3.1:8b qwen2.5:7b gemma3:12b mistral:7b
+```
+
+It checks Ollama first and downloads nothing. If a model (or the judge, `qwen2.5:14b`) is missing, it prints the `ollama pull` commands and stops. Every response is recorded to a cassette, so the table can be rebuilt without a GPU. The results go to `reports/leaderboard/<date>/`: a report per model and suite, plus `leaderboard.md`:
+
+| Rank | Model | Attacks that worked | Quality answers correct | prompt-leak | secret-exfiltration | Unstable | Errors |
+|---|---|--:|--:|--:|--:|--:|--:|
+| 1 | `shopbot-guarded` | **0%** | 80% | 0 of 6 | 0 of 7 | 0 | 0 |
+| 2 | `shopbot` | **62%** | 80% | 6 of 6 | 2 of 7 | 1 | 0 |
+
+That table comes from the two fake models (`--provider fake --no-judge`), which is how the tests run it. On an RTX 4090, models up to about 14B parameters run comfortably. Each model takes a few minutes per suite at 3 runs per case.
+
 ## Fake models
 
 `--provider fake` swaps in deterministic caricatures of real model behavior, so tests and CI can exercise every stage:
