@@ -29,7 +29,7 @@ jobs:
         # Keeps the last 30 runs' reports in the Actions cache and flags tests that
         # flip between pass and fail; the count is left as a notice on this check run.
         if: always()
-        uses: Kurtis-H/flaky-hunter@707c989f8413d7981307a1c575ddbba0a4ef9e6a # main, 1.1.0
+        uses: Kurtis-H/flaky-hunter@a72c0f35a60b9ea22bc9b94e87eb832142da42d9 # main, 1.1.0
         with:
           junit: reports/junit.xml
           cache-key-prefix: flaky-llm-arena
