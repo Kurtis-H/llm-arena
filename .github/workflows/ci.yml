@@ -37,7 +37,7 @@ jobs:
         run: pip-audit --skip-editable
       - name: Report results to the quality dashboard
         if: always()
-        uses: Kurtis-H/quality-dashboard/report@9f90813785f638742060b79ad68b13466ae5264e # Kurtis-H/quality-dashboard#18
+        uses: Kurtis-H/quality-dashboard/report@f0728d825329752a7af3d85e18c9f71e507828cc # main
         with:
           results: |
             junit Unit tests: reports/junit.xml
@@ -122,7 +122,7 @@ jobs:
           python -c "import sys; k, t = $killed, $total; sys.exit(0 if t and k / t >= 0.62 else 1)"
       - name: Report results to the quality dashboard
         if: always()
-        uses: Kurtis-H/quality-dashboard/report@9f90813785f638742060b79ad68b13466ae5264e # Kurtis-H/quality-dashboard#18
+        uses: Kurtis-H/quality-dashboard/report@f0728d825329752a7af3d85e18c9f71e507828cc # main
         with:
           results: |
             text Mutation score (mutmut): ${{ steps.mutation.outputs.score }}
