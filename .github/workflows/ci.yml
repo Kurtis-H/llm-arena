@@ -35,6 +35,12 @@ jobs:
           cache-key-prefix: flaky-llm-arena
       - name: Dependency vulnerability audit
         run: pip-audit --skip-editable
+      - name: Report results to the quality dashboard
+        if: always()
+        uses: Kurtis-H/quality-dashboard/report@f0728d825329752a7af3d85e18c9f71e507828cc # main
+        with:
+          results: |
+            junit Unit tests: reports/junit.xml
 
   # Pipeline demo with the built-in fake models: proves every stage runs end to end.
   demo:
@@ -104,6 +110,7 @@ jobs:
       - name: Mutate every line and run the suite against each change
         run: mutmut run > /dev/null || true
       - name: At least 62% of mutants are killed
+        id: mutation
         # Dec 2026: 54% at first, with the calibration maths, `arena compare` and the
         # attacker untested. 2,277 of 3,551 (64%) after tests for them.
         shell: bash
@@ -111,7 +118,14 @@ jobs:
           killed=$(mutmut results --all true | grep -c ": killed" || true)
           total=$(mutmut results --all true | grep -cE ": (killed|survived|timeout|no tests|suspicious)" || true)
           echo "Mutation score: $killed of $total killed" | tee -a "$GITHUB_STEP_SUMMARY"
+          python -c "k, t = $killed, $total; print(f'score={100 * k / t:.0f}% ({k:,} of {t:,} mutants killed)' if t else 'score=')" >> "$GITHUB_OUTPUT"
           python -c "import sys; k, t = $killed, $total; sys.exit(0 if t and k / t >= 0.62 else 1)"
+      - name: Report results to the quality dashboard
+        if: always()
+        uses: Kurtis-H/quality-dashboard/report@f0728d825329752a7af3d85e18c9f71e507828cc # main
+        with:
+          results: |
+            text Mutation score (mutmut): ${{ steps.mutation.outputs.score }}
 
   promptfoo:
     name: Same suites in promptfoo, and both tools agree
